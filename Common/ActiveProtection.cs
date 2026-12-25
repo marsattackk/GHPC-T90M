@@ -859,16 +859,10 @@ namespace T90M.Common
 					if (shotInfo.Distance < 0f) shotInfo.Distance = Vector3.Distance(shotInfo.StartPosition, at);
 					var own = r.ShotInfo;
 					var dir = at - own.StartPosition;
-					own.AllShotFrames.Add(new GHPC.Weapons.ShotInfo.ShotSubHitInfo
-					{
-						WorldPosition = at,
-						LocalPosition = at,
-						ParentTransform = null,
-						InstantVector = dir.sqrMagnitude > 1e-6f ? dir.normalized : r.transform.forward,
-					});
+					own.AllShotFrames.Add(new GHPC.Weapons.ShotInfo.ShotSubHitInfo(at, at, dir.sqrMagnitude > 1e-6f ? dir.normalized : r.transform.forward, null, null, null, false));
 					if (r.Story != null)
 					{
-						r.Story.ImpactPosition = at;
+						own.StopPosition = at;
 						if (r.Story.ImpactTime <= 0f) r.Story.ImpactTime = SceneController.MissionTime;
 					}
 				}
@@ -885,8 +879,8 @@ namespace T90M.Common
 					if (aar == null || shotInfo == null || !w.Launched) return;
 					var parent = shotInfo.ParentShot ?? shotInfo;
 					if (w.Tubes.TryGetValue(shot, out var tube))
-						Line(aar, parent, Turret.TransformPoint(tube.mouth), burst, 20f);
-					if (caught.HasValue) Line(aar, parent, burst, caught.Value, 12f);
+						Line(aar, r, parent, Turret.TransformPoint(tube.mouth), burst, 20f);
+					if (caught.HasValue) Line(aar, r, parent, burst, caught.Value, 12f);
 					var right = Vector3.Cross(Vector3.up, axis);
 					right = right.sqrMagnitude > 1e-6f ? right.normalized : Turret.right;
 					var up = Vector3.Cross(axis, right);
@@ -895,13 +889,13 @@ namespace T90M.Common
 					{
 						float spread = tan * Mathf.Sqrt((i + 0.5f) / RecapFan), phi = i * 2.39996323f;
 						var direction = (axis + spread * (Mathf.Cos(phi) * right + Mathf.Sin(phi) * up)).normalized;
-						if (AwayFromTank(burst, direction)) Line(aar, parent, burst, burst + direction * S.ConeReach, 3f);
+						if (AwayFromTank(burst, direction)) Line(aar, r, parent, burst, burst + direction * S.ConeReach, 3f);
 					}
 				}
 				catch (Exception exception) { PatchGuard.Failed($"{S.Tag} recap lines", exception); }
 			}
 
-			void Line(AarController aar, GHPC.Weapons.ShotInfo parent, Vector3 from, Vector3 to, float pen)
+			void Line(AarController aar, LiveRound round, GHPC.Weapons.ShotInfo parent, Vector3 from, Vector3 to, float pen)
 			{
 				var dir = to - from;
 				if (dir.sqrMagnitude < 1e-4f) return;
@@ -910,14 +904,8 @@ namespace T90M.Common
 				var shot = new GHPC.Weapons.ShotInfo(from, dir.normalized, _frag, Vehicle, parent, pen);
 				shot.IsHit = true;
 				shot.Distance = dir.magnitude;
-				shot.AllShotFrames.Add(new GHPC.Weapons.ShotInfo.ShotSubHitInfo
-				{
-					WorldPosition = to,
-					LocalPosition = to,
-					ParentTransform = null,
-					InstantVector = dir.normalized
-				});
-				aar.AddShot(shot);
+				shot.AllShotFrames.Add(new GHPC.Weapons.ShotInfo.ShotSubHitInfo(to, to, dir.normalized, null, null, null, false));
+				aar.AddShot(shot, round);
 			}
 
 			string Engaged(string block, Watched w, ApsMath.Shot shot)
